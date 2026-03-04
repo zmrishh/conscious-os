@@ -1,311 +1,210 @@
 'use client'
 
-import { useEffect, useRef, useState, useCallback } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FREQUENCIES, type FrequencyPreset } from '@/lib/data'
 import { useAppStore } from '@/store/app'
 import { showToast } from '@/components/Toast'
 
-type ColorKey = 'cyan' | 'purple' | 'green' | 'blue' | 'amber'
-
-function getCardClass(col: ColorKey, isPlaying: boolean): string {
-  if (!isPlaying) return 'bg-[#0f0f1a] border-white/[0.07] hover:border-white/20'
-  const map: Record<ColorKey, string> = {
-    cyan:   'border-cyan-500/40 bg-cyan-500/[0.07] ring-1 ring-cyan-500/30',
-    purple: 'border-purple-500/40 bg-purple-500/[0.07] ring-1 ring-purple-500/30',
-    green:  'border-emerald-500/40 bg-emerald-500/[0.07] ring-1 ring-emerald-500/30',
-    blue:   'border-blue-500/40 bg-blue-500/[0.07] ring-1 ring-blue-500/30',
-    amber:  'border-amber-500/40 bg-amber-500/[0.07] ring-1 ring-amber-500/30',
-  }
-  return map[col]
+const TYPE_STYLE: Record<string, React.CSSProperties> = {
+  binaural:   { background: 'rgba(168,85,247,0.15)', color: '#a855f7' },
+  isochronic: { background: 'rgba(6,182,212,0.15)',  color: '#06b6d4' },
+  solfeggio:  { background: 'rgba(245,158,11,0.15)', color: '#f59e0b' },
 }
 
-function getHzColor(col: ColorKey): string {
-  const map: Record<ColorKey, string> = {
-    cyan:   'text-cyan-400',
-    purple: 'text-purple-400',
-    green:  'text-emerald-400',
-    blue:   'text-blue-400',
-    amber:  'text-amber-400',
-  }
-  return map[col]
+const HZ_COLORS: Record<string, string> = {
+  cyan: '#06b6d4', purple: '#a855f7', green: '#10b981', blue: '#3b82f6', amber: '#f59e0b',
 }
 
 export default function FrequenciesPage() {
   const [playing, setPlaying] = useState<string | null>(null)
   const [volume, setVolume] = useState(0.4)
-  const [minutes, setMinutes] = useState(0)
   const addFreqMinute = useAppStore(s => s.addFreqMinute)
   const freqMinutesToday = useAppStore(s => s.freqMinutesToday)
 
   const audioCtxRef = useRef<AudioContext | null>(null)
-  const nodesRef = useRef<AudioNode[]>([])
-  const masterGainRef = useRef<GainNode | null>(null)
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const animRef = useRef<number | null>(null)
-  const phaseRef = useRef(0)
+  const nodesRef    = useRef<AudioNode[]>([])
+  const masterRef   = useRef<GainNode | null>(null)
+  const timerRef    = useRef<ReturnType<typeof setInterval> | null>(null)
+  const canvasRef   = useRef<HTMLCanvasElement | null>(null)
+  const animRef     = useRef<number | null>(null)
+  const phaseRef    = useRef(0)
 
-  function getCtx() {
-    if (!audioCtxRef.current) {
+  function ctx() {
+    if (!audioCtxRef.current)
       audioCtxRef.current = new (window.AudioContext || (window as any).webkitAudioContext)()
-    }
-    const ctx = audioCtxRef.current
-    if (ctx.state === 'suspended') ctx.resume()
-    return ctx
+    const c = audioCtxRef.current
+    if (c.state === 'suspended') c.resume()
+    return c
   }
 
   function stopAll() {
-    nodesRef.current.forEach(n => {
-      try { (n as OscillatorNode).stop?.() } catch (_) {}
-    })
-    nodesRef.current = []
-    masterGainRef.current = null
+    nodesRef.current.forEach(n => { try { (n as OscillatorNode).stop?.() } catch (_) {} })
+    nodesRef.current = []; masterRef.current = null
     if (timerRef.current) clearInterval(timerRef.current)
-    if (animRef.current) cancelAnimationFrame(animRef.current)
+    if (animRef.current)  cancelAnimationFrame(animRef.current)
     animRef.current = null
     setPlaying(null)
-    clearCanvas()
-  }
-
-  function clearCanvas() {
-    const c = canvasRef.current
-    if (!c) return
-    const ctx = c.getContext('2d')
-    if (ctx) ctx.clearRect(0, 0, c.width, c.height)
   }
 
   function startWave() {
-    const c = canvasRef.current
-    if (!c) return
-    const ctx = c.getContext('2d')
-    if (!ctx) return
+    const c = canvasRef.current; if (!c) return
+    const cx = c.getContext('2d'); if (!cx) return
     const draw = () => {
-      const w = c.clientWidth
-      const h = c.clientHeight
-      c.width = w; c.height = h
-      ctx.clearRect(0, 0, w, h)
-      ctx.strokeStyle = 'rgba(16,185,129,0.5)'
-      ctx.lineWidth = 2
-      ctx.beginPath()
+      const w = c.clientWidth, h = c.clientHeight
+      c.width = w * window.devicePixelRatio; c.height = h * window.devicePixelRatio
+      cx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0)
+      cx.clearRect(0, 0, w, h)
+      cx.strokeStyle = 'rgba(16,185,129,0.55)'; cx.lineWidth = 2; cx.beginPath()
       for (let x = 0; x < w; x++) {
-        const y = h / 2 +
-          Math.sin((x / w) * Math.PI * 8 + phaseRef.current) * h * 0.25 *
-          Math.sin(x / w * Math.PI)
-        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)
+        const y = h / 2 + Math.sin((x / w) * Math.PI * 8 + phaseRef.current) * h * 0.28 * Math.sin(x / w * Math.PI)
+        x === 0 ? cx.moveTo(x, y) : cx.lineTo(x, y)
       }
-      ctx.stroke()
-      phaseRef.current += 0.04
+      cx.stroke(); phaseRef.current += 0.04
       animRef.current = requestAnimationFrame(draw)
     }
     draw()
   }
 
-  function playFreq(preset: FrequencyPreset) {
+  function play(preset: FrequencyPreset) {
     if (playing === preset.id) { stopAll(); return }
     stopAll()
-
-    const ctx = getCtx()
-    const master = ctx.createGain()
-    master.gain.value = volume
-    master.connect(ctx.destination)
-    masterGainRef.current = master
+    const ac = ctx()
+    const master = ac.createGain(); master.gain.value = volume
+    master.connect(ac.destination); masterRef.current = master
     const nodes: AudioNode[] = [master]
 
     if (preset.type === 'binaural') {
-      // True binaural: L=carrier, R=carrier+beatHz
       const carrier = preset.carrierHz ?? 200
-      const merger = ctx.createChannelMerger(2)
-      const splitter = ctx.createChannelSplitter(2)
-
-      const leftOsc = ctx.createOscillator()
-      const rightOsc = ctx.createOscillator()
-      leftOsc.type = 'sine'; leftOsc.frequency.value = carrier
-      rightOsc.type = 'sine'; rightOsc.frequency.value = carrier + preset.hz
-
-      // Route left to left, right to right
-      const lGain = ctx.createGain(); lGain.gain.value = 0.5
-      const rGain = ctx.createGain(); rGain.gain.value = 0.5
-      leftOsc.connect(lGain); lGain.connect(merger, 0, 0)
-      rightOsc.connect(rGain); rGain.connect(merger, 0, 1)
-      merger.connect(master)
-      leftOsc.start(); rightOsc.start()
-      nodes.push(leftOsc, rightOsc, lGain, rGain, merger)
-
+      const merger = ac.createChannelMerger(2)
+      const L = ac.createOscillator(); L.type = 'sine'; L.frequency.value = carrier
+      const R = ac.createOscillator(); R.type = 'sine'; R.frequency.value = carrier + preset.hz
+      const lg = ac.createGain(); lg.gain.value = 0.5
+      const rg = ac.createGain(); rg.gain.value = 0.5
+      L.connect(lg); lg.connect(merger, 0, 0)
+      R.connect(rg); rg.connect(merger, 0, 1)
+      merger.connect(master); L.start(); R.start()
+      nodes.push(L, R, lg, rg, merger)
     } else if (preset.type === 'isochronic') {
-      // Isochronic: carrier tone pulsed at beat rate
-      const carrier = preset.hz < 30 ? 200 : 440
-      const osc = ctx.createOscillator()
-      osc.type = 'sine'
-      osc.frequency.value = preset.type === 'isochronic' && preset.hz < 30 ? carrier : preset.hz
-      const modGain = ctx.createGain()
-      modGain.gain.value = 0
+      const osc = ac.createOscillator(); osc.type = 'sine'; osc.frequency.value = 200
+      const modGain = ac.createGain(); modGain.gain.value = 0.5
+      const lfo = ac.createOscillator(); lfo.frequency.value = preset.hz
+      const lfoG = ac.createGain(); lfoG.gain.value = 0.5
+      lfo.connect(lfoG); lfoG.connect(modGain.gain)
       osc.connect(modGain); modGain.connect(master)
-      const beatRate = preset.hz < 1 ? 1 : preset.hz
-      // Script processor to pulse amplitude
-      const bufSize = 2048
-      const script = ctx.createScriptProcessor(bufSize, 1, 1)
-      let t = 0
-      script.onaudioprocess = (e) => {
-        const out = e.outputBuffer.getChannelData(0)
-        const inp = e.inputBuffer.getChannelData(0)
-        for (let i = 0; i < bufSize; i++) {
-          const phase = (t / ctx.sampleRate) * beatRate * 2 * Math.PI
-          const amp = Math.sin(phase) > 0 ? 1 : 0
-          out[i] = inp[i] * amp
-          t++
-        }
-      }
-      // simpler: use LFO on gain
-      const lfo = ctx.createOscillator()
-      lfo.frequency.value = beatRate
-      const lfoGain = ctx.createGain()
-      lfoGain.gain.value = 0.5
-      lfo.connect(lfoGain)
-      lfoGain.connect(modGain.gain)
-      modGain.gain.value = 0.5
       osc.start(); lfo.start()
-      nodes.push(osc, modGain, lfo, lfoGain)
-
+      nodes.push(osc, modGain, lfo, lfoG)
     } else {
-      // Solfeggio: pure sine at exact Hz + gentle 3rd harmonic
-      const osc = ctx.createOscillator()
-      osc.type = 'sine'
-      osc.frequency.value = preset.hz
-      const osc2 = ctx.createOscillator()
-      osc2.type = 'sine'
-      osc2.frequency.value = preset.hz * 1.5
-      const g2 = ctx.createGain(); g2.gain.value = 0.15
+      const osc = ac.createOscillator(); osc.type = 'sine'; osc.frequency.value = preset.hz
+      const osc2 = ac.createOscillator(); osc2.type = 'sine'; osc2.frequency.value = preset.hz * 1.5
+      const g2 = ac.createGain(); g2.gain.value = 0.12
       osc.connect(master); osc2.connect(g2); g2.connect(master)
-      osc.start(); osc2.start()
-      nodes.push(osc, osc2, g2)
+      osc.start(); osc2.start(); nodes.push(osc, osc2, g2)
     }
 
-    nodesRef.current = nodes
-    setPlaying(preset.id)
-    startWave()
+    nodesRef.current = nodes; setPlaying(preset.id); startWave()
     showToast(`▶ ${preset.name} — ${preset.hz} Hz`)
-
-    // Track minutes
-    timerRef.current = setInterval(() => {
-      addFreqMinute()
-      setMinutes(m => m + 1)
-    }, 60000)
+    timerRef.current = setInterval(() => addFreqMinute(), 60000)
   }
 
-  function handleVolume(v: number) {
+  function setVol(v: number) {
     setVolume(v)
-    if (masterGainRef.current) masterGainRef.current.gain.value = v
+    if (masterRef.current) masterRef.current.gain.value = v
   }
 
   useEffect(() => () => stopAll(), [])
-
   const currentPreset = FREQUENCIES.find(f => f.id === playing)
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-6 space-y-6 animate-fade-in">
+    <div style={{ maxWidth: '640px', margin: '0 auto', padding: '24px 16px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div>
-        <h1 className="text-2xl font-bold">🎵 Frequency Generator</h1>
-        <p className="text-gray-500 text-sm mt-1">
-          Tap to play. Binaural beats require headphones 🎧
-        </p>
+        <h1 style={{ fontSize: '24px', fontWeight: 700, marginBottom: '4px' }}>🎵 Frequency Generator</h1>
+        <p style={{ color: '#6b7280', fontSize: '14px' }}>Tap to play · Binaural beats require headphones 🎧</p>
       </div>
-
-      {/* Waveform — only show when playing */}
-      {playing && (
-        <div className="bg-[#0f0f1a] border border-white/[0.07] rounded-xl p-3 h-16">
-          <canvas ref={canvasRef} className="w-full h-full rounded-lg" />
-        </div>
-      )}
 
       {/* Player bar */}
       {playing && currentPreset && (
-        <div className="flex items-center gap-4 bg-[#0f0f1a] border border-emerald-500/20 rounded-xl px-4 py-3">
-          {/* Vis bars */}
-          <div className="flex items-end gap-[3px] h-6">
-            {[...Array(5)].map((_, i) => (
-              <div
-                key={i}
-                className="vis-bar"
-                style={{
-                  height: `${12 + i * 3}px`,
-                  animationDelay: `${i * 0.12}s`,
-                  animationDuration: `${0.6 + i * 0.1}s`,
-                }}
-              />
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: '14px',
+          background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.2)',
+          borderRadius: '12px', padding: '12px 16px',
+        }}>
+          {/* Vis */}
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '3px', height: '24px' }}>
+            {[20,12,18,10,16].map((h,i) => (
+              <div key={i} style={{
+                width: '3px', height: `${h}px`, borderRadius: '2px', background: '#10b981',
+                transformOrigin: 'bottom',
+                animation: `vis-bar ${0.6 + i * 0.1}s ease-in-out ${i * 0.12}s infinite alternate`,
+              }} />
             ))}
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold truncate">{currentPreset.name}</p>
-            <p className="text-xs text-gray-500">{currentPreset.hz} Hz · {currentPreset.when}</p>
+          <div style={{ flex: 1 }}>
+            <p style={{ fontSize: '14px', fontWeight: 600 }}>{currentPreset.name}</p>
+            <p style={{ fontSize: '12px', color: '#6b7280' }}>{currentPreset.hz} Hz · {currentPreset.when}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500">🔊</span>
-            <input
-              type="range" min="0" max="1" step="0.05" value={volume}
-              onChange={e => handleVolume(parseFloat(e.target.value))}
-              className="w-20"
-            />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ fontSize: '13px', color: '#6b7280' }}>🔊</span>
+            <input type="range" min="0" max="1" step="0.05" value={volume}
+              onChange={e => setVol(parseFloat(e.target.value))}
+              style={{ width: '70px', accentColor: '#10b981' }} />
           </div>
-          <button
-            onClick={stopAll}
-            className="w-8 h-8 rounded-full bg-white/[0.08] flex items-center justify-center text-sm hover:bg-white/15 transition-colors"
-          >
-            ⏹
-          </button>
+          <button onClick={stopAll} style={{
+            width: '32px', height: '32px', borderRadius: '50%',
+            background: 'rgba(255,255,255,0.08)', border: 'none',
+            color: '#d1d5db', cursor: 'pointer', fontSize: '14px',
+          }}>⏹</button>
         </div>
       )}
 
-      {/* Frequency grid */}
-      <div className="grid grid-cols-2 gap-3">
+      {/* Waveform */}
+      {playing && (
+        <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', padding: '10px', height: '64px' }}>
+          <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+        </div>
+      )}
+
+      {/* Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
         {FREQUENCIES.map(f => {
           const isPlaying = playing === f.id
-          const col = (f.color as ColorKey) ?? 'green'
+          const hzColor = HZ_COLORS[f.color] ?? '#10b981'
           return (
-            <button
-              key={f.id}
-              onClick={() => playFreq(f)}
-              className={`
-                text-left p-4 rounded-xl border transition-all duration-200
-                ${getCardClass(col, isPlaying)}
-              `}
-            >
-              <div className="flex justify-between items-start mb-2">
-                <span className={`text-2xl font-bold tabular-nums ${getHzColor(col)}`}>
-                  {f.hz} <span className="text-sm font-normal">Hz</span>
+            <button key={f.id} onClick={() => play(f)} style={{
+              textAlign: 'left', padding: '16px', borderRadius: '12px', cursor: 'pointer',
+              border: isPlaying ? `1px solid ${hzColor}40` : '1px solid rgba(255,255,255,0.07)',
+              background: isPlaying ? `${hzColor}0d` : 'rgba(255,255,255,0.02)',
+              transition: 'all 0.2s',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                <span style={{ fontSize: '22px', fontWeight: 700, color: hzColor, fontVariantNumeric: 'tabular-nums' }}>
+                  {f.hz} <span style={{ fontSize: '12px', fontWeight: 400 }}>Hz</span>
                 </span>
-                <span className="text-lg">{isPlaying ? '⏸' : '▶'}</span>
+                <span style={{ fontSize: '16px', color: '#9ca3af' }}>{isPlaying ? '⏸' : '▶'}</span>
               </div>
-              <p className="text-sm font-semibold mb-1">{f.name}</p>
-              <p className="text-xs text-gray-500 leading-relaxed line-clamp-2">{f.desc}</p>
-              <div className="flex items-center gap-2 mt-3">
-                <span className={`text-[10px] px-2 py-0.5 rounded-full
-                  ${f.type === 'binaural'   ? 'bg-purple-500/15 text-purple-400' :
-                    f.type === 'isochronic' ? 'bg-cyan-500/15 text-cyan-400' :
-                                              'bg-amber-500/15 text-amber-400'}
-                `}>
+              <p style={{ fontSize: '13px', fontWeight: 600, marginBottom: '4px', color: '#e8e8f2' }}>{f.name}</p>
+              <p style={{ fontSize: '12px', color: '#6b7280', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                {f.desc}
+              </p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '10px' }}>
+                <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '99px', ...TYPE_STYLE[f.type] }}>
                   {f.type}
                 </span>
-                {f.needsHeadphones && (
-                  <span className="text-[10px] text-gray-500">🎧 required</span>
-                )}
+                {f.needsHeadphones && <span style={{ fontSize: '10px', color: '#6b7280' }}>🎧 required</span>}
               </div>
             </button>
           )
         })}
       </div>
 
-      {/* Binaural note */}
-      <div className="bg-purple-500/[0.07] border border-purple-500/20 rounded-xl p-4">
-        <p className="text-xs text-gray-400 leading-relaxed">
-          <strong className="text-purple-300">🎧 Binaural beats</strong> require headphones — the effect comes from
-          two slightly different frequencies in each ear. Isochronic and solfeggio tones work on any speaker.
-          Keep volume low-moderate. Allow 10+ min for full entrainment.
+      <div style={{ background: 'rgba(168,85,247,0.06)', border: '1px solid rgba(168,85,247,0.2)', borderRadius: '12px', padding: '14px 16px' }}>
+        <p style={{ fontSize: '12px', color: '#9ca3af', lineHeight: 1.7 }}>
+          <strong style={{ color: '#c084fc' }}>🎧 Binaural beats</strong> require headphones — the effect comes from two slightly different frequencies in each ear. Isochronic and solfeggio work on any speaker. Keep volume low-moderate. Allow 10+ min for entrainment.
         </p>
       </div>
 
-      <div className="text-xs text-gray-600 text-center">
+      <p style={{ fontSize: '12px', color: '#4b5563', textAlign: 'center' }}>
         Today: {freqMinutesToday} min listened
-      </div>
+      </p>
     </div>
   )
 }

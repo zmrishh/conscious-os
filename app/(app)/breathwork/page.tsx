@@ -7,20 +7,6 @@ import { showToast } from '@/components/Toast'
 
 type Dir = 'in' | 'out' | 'hold' | 'hold-empty'
 
-const SCALE: Record<Dir, string> = {
-  'in':         'scale-[1.35]',
-  'out':        'scale-[0.85]',
-  'hold':       'scale-[1.35]',
-  'hold-empty': 'scale-[0.85]',
-}
-
-const PHASE_COLOR: Record<Dir, string> = {
-  'in':         'text-emerald-400',
-  'out':        'text-cyan-400',
-  'hold':       'text-amber-400',
-  'hold-empty': 'text-blue-400',
-}
-
 export default function BreathworkPage() {
   const [mode, setMode] = useState<BreathModeKey>('478')
   const [running, setRunning] = useState(false)
@@ -28,12 +14,15 @@ export default function BreathworkPage() {
   const [cycleCount, setCycleCount] = useState(0)
   const [countdown, setCountdown] = useState(0)
   const [done, setDone] = useState(false)
+  const [mounted, setMounted] = useState(false)
 
   const addBreathSession = useAppStore(s => s.addBreathSession)
   const breathSessionsToday = useAppStore(s => s.breathSessionsToday)
 
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const stateRef = useRef({ phaseIdx: 0, cycleCount: 0, countdown: 0, running: false })
+
+  useEffect(() => { setMounted(true) }, [])
 
   const config = BREATH_MODES[mode]
   const phases = [...config.phases] as Array<{ name: string; dur: number; dir: string }>
@@ -70,36 +59,25 @@ export default function BreathworkPage() {
     intervalRef.current = setInterval(() => {
       const s = stateRef.current
       if (!s.running) return
-
       s.countdown--
       setCountdown(s.countdown)
-
       if (s.countdown <= 0) {
-        // Advance phase
         const newPhaseIdx = (s.phaseIdx + 1) % phases.length
         const completedCycle = newPhaseIdx === 0
-
         if (completedCycle) {
           const newCycle = s.cycleCount + 1
           s.cycleCount = newCycle
           setCycleCount(newCycle)
-
           if (newCycle >= totalCycles) {
             clearInterval(intervalRef.current!)
-            setRunning(false)
-            stateRef.current.running = false
-            setDone(true)
-            addBreathSession()
+            setRunning(false); stateRef.current.running = false
+            setDone(true); addBreathSession()
             showToast('🌬 Breathwork complete!')
             return
           }
         }
-
-        s.phaseIdx = newPhaseIdx
-        setPhaseIdx(newPhaseIdx)
-        const nextDur = phases[newPhaseIdx].dur
-        s.countdown = nextDur
-        setCountdown(nextDur)
+        s.phaseIdx = newPhaseIdx; setPhaseIdx(newPhaseIdx)
+        s.countdown = phases[newPhaseIdx].dur; setCountdown(s.countdown)
       }
     }, 1000)
   }
@@ -107,75 +85,98 @@ export default function BreathworkPage() {
   useEffect(() => () => { if (intervalRef.current) clearInterval(intervalRef.current) }, [])
 
   const currentPhase = phases[phaseIdx]
-  const dir: Dir = (currentPhase?.dir as Dir) ?? 'in'
+  const dir = (currentPhase?.dir ?? 'in') as Dir
+  const isInhale = dir === 'in' || dir === 'hold'
+
+  const circleScale = running ? (isInhale ? 1.35 : 0.85) : 1
+  const circleColor = isInhale
+    ? 'rgba(16,185,129,0.18)' : 'rgba(6,182,212,0.15)'
+  const phaseColor = isInhale ? '#10b981' : dir === 'out' ? '#06b6d4' : '#f59e0b'
+
+  const phaseSubtitle =
+    dir === 'in' ? 'Breathe in slowly...' :
+    dir === 'out' ? 'Breathe out slowly...' :
+    dir === 'hold' ? 'Hold...' : 'Hold empty...'
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-6 space-y-6 animate-fade-in">
+    <div style={{ maxWidth: '480px', margin: '0 auto', padding: '24px 16px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+
+      {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold">🌬 Breathwork</h1>
-        <p className="text-gray-500 text-sm mt-1">Guided breathing with animated pacer</p>
+        <h1 style={{ fontSize: '24px', fontWeight: 700, marginBottom: '4px' }}>🌬 Breathwork</h1>
+        <p style={{ color: '#6b7280', fontSize: '14px' }}>Guided breathing with animated pacer</p>
       </div>
 
       {/* Mode selector */}
-      <div className="flex gap-2 flex-wrap">
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         {(Object.keys(BREATH_MODES) as BreathModeKey[]).map(k => (
-          <button
-            key={k}
-            onClick={() => setMode(k)}
-            className={`px-3 py-2 rounded-lg text-xs font-medium transition-all duration-150
-              ${mode === k ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-[#0f0f1a] border border-white/[0.07] text-gray-400 hover:text-gray-200'}`}
-          >
+          <button key={k} onClick={() => setMode(k)} style={{
+            padding: '8px 14px', borderRadius: '8px', fontSize: '12px', fontWeight: 500,
+            border: mode === k ? '1px solid rgba(16,185,129,0.4)' : '1px solid rgba(255,255,255,0.07)',
+            backgroundColor: mode === k ? 'rgba(16,185,129,0.12)' : 'rgba(255,255,255,0.03)',
+            color: mode === k ? '#10b981' : '#9ca3af',
+            cursor: 'pointer', transition: 'all 0.15s',
+          }}>
             {BREATH_MODES[k].label}
           </button>
         ))}
       </div>
 
       {/* Description */}
-      <div className="bg-[#0f0f1a] border border-white/[0.07] rounded-xl p-4">
-        <p className="text-sm text-gray-400 leading-relaxed"
+      <div style={{
+        background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)',
+        borderRadius: '12px', padding: '16px',
+      }}>
+        <p style={{ fontSize: '13px', color: '#9ca3af', lineHeight: 1.7 }}
           dangerouslySetInnerHTML={{ __html: config.desc }} />
       </div>
 
-      {/* Animated circle */}
-      <div className="flex flex-col items-center py-4">
-        <div className="relative w-52 h-52">
+      {/* Breathing circle */}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '16px 0', gap: '20px' }}>
+        <div style={{ position: 'relative', width: '208px', height: '208px', flexShrink: 0 }}>
           {/* Outer ring */}
-          <div className="absolute inset-0 rounded-full border-2 border-white/[0.05]" />
+          <div style={{
+            position: 'absolute', inset: 0, borderRadius: '50%',
+            border: '2px solid rgba(255,255,255,0.06)',
+          }} />
           {/* Pulse ring */}
-          {running && (
-            <div className="absolute inset-0 rounded-full border-2 border-emerald-500/20"
-              style={{ animation: 'pulse-ring 2s ease-in-out infinite' }} />
+          {mounted && running && (
+            <div style={{
+              position: 'absolute', inset: 0, borderRadius: '50%',
+              border: '2px solid rgba(16,185,129,0.2)',
+              animation: 'pulse-ring 2s ease-in-out infinite',
+            }} />
           )}
-          {/* Breathing circle */}
-          <div
-            className={`absolute inset-4 rounded-full transition-transform
-              ${running ? `duration-[${(currentPhase?.dur ?? 4) * 1000}ms] ease-in-out ${SCALE[dir]}` : ''}
-              ${dir === 'in' || dir === 'hold'
-                ? 'bg-gradient-radial from-emerald-500/20 to-transparent'
-                : 'bg-gradient-radial from-cyan-500/15 to-transparent'}
-            `}
-            style={{
-              background: dir === 'in' || dir === 'hold'
-                ? 'radial-gradient(circle, rgba(16,185,129,0.18), rgba(16,185,129,0.03))'
-                : 'radial-gradient(circle, rgba(6,182,212,0.15), rgba(6,182,212,0.02))',
-              transition: running ? `transform ${currentPhase?.dur ?? 4}s ease-in-out` : 'none',
-              transform: running ? SCALE[dir].replace('scale-[','scale(').replace(']',')') : 'scale(1)',
-            }}
-          />
+          {/* Breathing core — always render */}
+          <div style={{
+            position: 'absolute', inset: '16px', borderRadius: '50%',
+            background: 'radial-gradient(circle, rgba(16,185,129,0.18), rgba(16,185,129,0.02))',
+            border: '1px solid rgba(16,185,129,0.2)',
+            transform: mounted ? `scale(${circleScale})` : 'scale(1)',
+            transition: (mounted && running) ? `transform ${currentPhase?.dur ?? 4}s ease-in-out` : 'transform 0.5s ease',
+          }} />
           {/* Center text */}
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <div style={{
+            position: 'absolute', inset: 0,
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+            gap: '4px',
+          }}>
             {!running && !done ? (
-              <p className="text-gray-500 text-sm">Press Start</p>
+              <p style={{ color: '#6b7280', fontSize: '14px' }}>Press Start</p>
             ) : done ? (
               <>
-                <span className="text-3xl">✓</span>
-                <p className="text-emerald-400 text-sm mt-1">Complete</p>
+                <span style={{ fontSize: '32px' }}>✓</span>
+                <p style={{ color: '#10b981', fontSize: '14px' }}>Complete!</p>
               </>
             ) : (
               <>
-                <p className={`text-sm font-semibold ${PHASE_COLOR[dir]}`}>{currentPhase?.name}</p>
-                <p className="text-5xl font-bold tabular-nums leading-none mt-1">{countdown}</p>
-                <p className="text-xs text-gray-500 mt-1">
+                <p style={{ fontSize: '13px', fontWeight: 600, color: phaseColor }}>
+                  {currentPhase?.name}
+                </p>
+                <p style={{ fontSize: '52px', fontWeight: 700, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
+                  {countdown}
+                </p>
+                <p style={{ fontSize: '11px', color: '#6b7280' }}>
                   Cycle {cycleCount + 1} / {totalCycles}
                 </p>
               </>
@@ -183,43 +184,59 @@ export default function BreathworkPage() {
           </div>
         </div>
 
+        {/* Phase label */}
+        {mounted && running && (
+          <p style={{ fontSize: '13px', color: '#9ca3af', textAlign: 'center' }}>{phaseSubtitle}</p>
+        )}
+
         {/* Controls */}
-        <div className="flex gap-3 mt-6">
-          <button
-            onClick={running ? pause : start}
-            className="px-6 py-2.5 rounded-xl bg-emerald-500 text-black text-sm font-bold hover:bg-emerald-400 transition-colors"
-          >
+        <div style={{ display: 'flex', gap: '12px' }}>
+          <button onClick={running ? pause : start} style={{
+            padding: '10px 28px', borderRadius: '12px',
+            background: '#10b981', color: '#000', fontSize: '14px', fontWeight: 700,
+            border: 'none', cursor: 'pointer',
+          }}>
             {done ? 'Again' : running ? 'Pause' : cycleCount > 0 ? 'Resume' : 'Start'}
           </button>
-          <button
-            onClick={reset}
-            className="px-5 py-2.5 rounded-xl bg-white/[0.07] text-sm text-gray-300 hover:bg-white/[0.12] transition-colors"
-          >
+          <button onClick={reset} style={{
+            padding: '10px 20px', borderRadius: '12px',
+            background: 'rgba(255,255,255,0.07)', color: '#d1d5db', fontSize: '14px',
+            border: 'none', cursor: 'pointer',
+          }}>
             Reset
           </button>
         </div>
 
-        <p className="text-xs text-gray-600 mt-4 text-center">
-          Today: {breathSessionsToday} sessions completed
-        </p>
+        {mounted && (
+          <p style={{ fontSize: '12px', color: '#4b5563', textAlign: 'center' }}>
+            Today: {breathSessionsToday} sessions completed
+          </p>
+        )}
       </div>
 
       {/* Wim Hof guide */}
       {mode === 'wimhof' && (
-        <div className="bg-[#0f0f1a] border border-amber-500/20 rounded-xl p-4 space-y-3">
-          <p className="text-xs font-semibold text-amber-400 uppercase tracking-widest">Full Round Guide</p>
+        <div style={{
+          background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.2)',
+          borderRadius: '12px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px',
+        }}>
+          <p style={{ fontSize: '11px', fontWeight: 600, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+            Full Round Guide
+          </p>
           {[
-            '30–40 deep breaths: full inhale (nose), exhale (mouth). 1 breath/1.5 sec. Tingling is normal — CO₂ dropping.',
-            'Retention on EMPTY lungs after last exhale. Hold until urge is strong. Beginner: 1–2 min. Advanced: 3–5 min.',
-            'Recovery breath: inhale fully, hold 15 sec, release. This is one complete round.',
+            '30–40 deep breaths: full inhale (nose), exhale (mouth). 1 breath/1.5 sec. Tingling = normal.',
+            'Retention on EMPTY lungs. Hold until urge is strong. Beginner: 1–2 min. Advanced: 3–5 min.',
+            'Recovery breath: inhale fully, hold 15 sec, release. That\'s one round.',
             'Rest 1 min. Repeat 3–4 rounds total.',
           ].map((step, i) => (
-            <div key={i} className="flex gap-3 text-sm">
-              <span className="text-emerald-400 font-bold shrink-0">{i + 1}</span>
-              <span className="text-gray-400">{step}</span>
+            <div key={i} style={{ display: 'flex', gap: '12px', fontSize: '13px' }}>
+              <span style={{ color: '#10b981', fontWeight: 700, flexShrink: 0 }}>{i + 1}</span>
+              <span style={{ color: '#9ca3af', lineHeight: 1.6 }}>{step}</span>
             </div>
           ))}
-          <p className="text-xs text-red-400 mt-2">⚠️ Never in water. Never driving. Pain = stop immediately.</p>
+          <p style={{ fontSize: '12px', color: '#ef4444', marginTop: '4px' }}>
+            ⚠️ Never in water. Never driving. Pain = stop immediately.
+          </p>
         </div>
       )}
     </div>

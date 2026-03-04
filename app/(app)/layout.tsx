@@ -6,7 +6,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     <>
       <Nav />
       <Toast />
-      <main className="pt-16 pb-8 min-h-screen">
+      <main style={{ paddingTop: '66px', paddingBottom: '32px', minHeight: '100vh' }}>
         {children}
       </main>
     </>

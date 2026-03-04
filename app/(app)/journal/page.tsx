@@ -6,28 +6,22 @@ import { showToast } from '@/components/Toast'
 import { format, parseISO } from 'date-fns'
 
 const TAGS = [
-  { id: 'meditation', label: '🧘 Meditation' },
-  { id: 'breathwork', label: '🌬 Breathwork' },
-  { id: 'theta',      label: '🌀 Theta' },
-  { id: 'sync',       label: '⚡ Synchronicity' },
-  { id: 'dream',      label: '🌙 Dream' },
-  { id: 'kundalini',  label: '🔥 Kundalini' },
-  { id: 'frequency',  label: '🎵 Frequency' },
-  { id: 'manif',      label: '✨ Manifestation' },
+  { id: 'meditation', label: '🧘 Meditation' }, { id: 'breathwork', label: '🌬 Breathwork' },
+  { id: 'theta',      label: '🌀 Theta' },      { id: 'sync',       label: '⚡ Synchronicity' },
+  { id: 'dream',      label: '🌙 Dream' },       { id: 'kundalini',  label: '🔥 Kundalini' },
+  { id: 'frequency',  label: '🎵 Frequency' },   { id: 'manif',      label: '✨ Manifestation' },
 ]
-
 const MOODS = ['😶', '😕', '😐', '😊', '🤩']
 
 export default function JournalPage() {
   const { journal, addJournalEntry, deleteJournalEntry } = useAppStore()
-  const [text, setText] = useState('')
-  const [tags, setTags] = useState<string[]>([])
-  const [mood, setMood] = useState(3)
+  const [text, setText]   = useState('')
+  const [tags, setTags]   = useState<string[]>([])
+  const [mood, setMood]   = useState(3)
 
   function toggleTag(id: string) {
-    setTags(prev => prev.includes(id) ? prev.filter(t => t !== id) : [...prev, id])
+    setTags(p => p.includes(id) ? p.filter(t => t !== id) : [...p, id])
   }
-
   function save() {
     if (!text.trim()) { showToast('Write something first'); return }
     addJournalEntry({ date: new Date().toISOString(), text: text.trim(), tags, mood })
@@ -35,108 +29,114 @@ export default function JournalPage() {
     showToast('Entry saved ✓')
   }
 
+  const todayStr = format(new Date(), 'yyyy-MM-dd')
+  const todayCount = journal.filter(e => format(parseISO(e.date), 'yyyy-MM-dd') === todayStr).length
+  const uniqueDays = new Set(journal.map(e => format(parseISO(e.date), 'yyyy-MM-dd'))).size
+
+  const pg: React.CSSProperties = { maxWidth: '640px', margin: '0 auto', padding: '24px 16px', display: 'flex', flexDirection: 'column', gap: '20px' }
+  const card: React.CSSProperties = { background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: '12px', padding: '16px' }
+
   return (
-    <div className="max-w-2xl mx-auto px-4 py-6 space-y-6 animate-fade-in">
+    <div style={pg}>
       <div>
-        <h1 className="text-2xl font-bold">📓 Journal</h1>
-        <p className="text-gray-500 text-sm mt-1">
-          Track practices, observations, synchronicities. 90 days builds the feedback loop.
-        </p>
+        <h1 style={{ fontSize: '24px', fontWeight: 700, marginBottom: '4px' }}>📓 Journal</h1>
+        <p style={{ color: '#6b7280', fontSize: '14px' }}>Track practices, observations, synchronicities. 90 days builds the feedback loop.</p>
       </div>
 
       {/* New entry */}
-      <div className="bg-[#0f0f1a] border border-white/[0.07] rounded-xl p-4 space-y-4">
-        <p className="text-xs text-gray-500">
+      <div style={card}>
+        <p style={{ fontSize: '12px', color: '#6b7280', marginBottom: '10px' }}>
           {format(new Date(), "EEEE, d MMMM yyyy '·' HH:mm")} IST
         </p>
-        <textarea
-          value={text}
-          onChange={e => setText(e.target.value)}
+        <textarea value={text} onChange={e => setText(e.target.value)}
           placeholder="What happened during practice today? Any imagery, feelings, synchronicities, observations..."
-          className="w-full bg-transparent text-sm text-gray-200 placeholder-gray-600 resize-none outline-none min-h-[100px] leading-relaxed"
-        />
+          style={{ width: '100%', background: 'transparent', border: 'none', outline: 'none',
+            fontSize: '14px', color: '#e8e8f2', resize: 'none', minHeight: '100px', lineHeight: 1.7,
+            fontFamily: 'inherit' }} />
+
         {/* Mood */}
-        <div>
-          <p className="text-xs text-gray-500 mb-2">Energy / mood</p>
-          <div className="flex gap-3">
+        <div style={{ marginTop: '12px' }}>
+          <p style={{ fontSize: '11px', color: '#6b7280', marginBottom: '8px' }}>Energy / mood</p>
+          <div style={{ display: 'flex', gap: '12px' }}>
             {MOODS.map((m, i) => (
-              <button key={i} onClick={() => setMood(i + 1)}
-                className={`text-xl transition-all ${mood === i + 1 ? 'scale-125' : 'opacity-40 hover:opacity-70'}`}>
-                {m}
-              </button>
+              <button key={i} onClick={() => setMood(i + 1)} style={{
+                fontSize: '20px', background: 'none', border: 'none', cursor: 'pointer',
+                opacity: mood === i + 1 ? 1 : 0.35,
+                transform: mood === i + 1 ? 'scale(1.25)' : 'scale(1)',
+                transition: 'all 0.15s',
+              }}>{m}</button>
             ))}
           </div>
         </div>
+
         {/* Tags */}
-        <div>
-          <p className="text-xs text-gray-500 mb-2">Tags</p>
-          <div className="flex flex-wrap gap-2">
+        <div style={{ marginTop: '12px' }}>
+          <p style={{ fontSize: '11px', color: '#6b7280', marginBottom: '8px' }}>Tags</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
             {TAGS.map(t => (
-              <button key={t.id} onClick={() => toggleTag(t.id)}
-                className={`px-2.5 py-1 rounded-full text-xs transition-all border
-                  ${tags.includes(t.id)
-                    ? 'bg-purple-500/20 border-purple-500/40 text-purple-300'
-                    : 'bg-transparent border-white/[0.07] text-gray-500 hover:text-gray-300'}`}>
-                {t.label}
-              </button>
+              <button key={t.id} onClick={() => toggleTag(t.id)} style={{
+                padding: '4px 12px', borderRadius: '99px', fontSize: '12px', cursor: 'pointer',
+                border: tags.includes(t.id) ? '1px solid rgba(168,85,247,0.4)' : '1px solid rgba(255,255,255,0.07)',
+                background: tags.includes(t.id) ? 'rgba(168,85,247,0.15)' : 'transparent',
+                color: tags.includes(t.id) ? '#c084fc' : '#6b7280',
+                transition: 'all 0.15s',
+              }}>{t.label}</button>
             ))}
           </div>
         </div>
-        <button onClick={save}
-          className="w-full py-2.5 rounded-xl bg-emerald-500 text-black font-bold text-sm hover:bg-emerald-400 transition-colors">
-          Save Entry
-        </button>
+
+        <button onClick={save} style={{
+          width: '100%', padding: '12px', borderRadius: '10px', marginTop: '14px',
+          background: '#10b981', color: '#000', fontSize: '14px', fontWeight: 700,
+          border: 'none', cursor: 'pointer',
+        }}>Save Entry</button>
       </div>
 
       {/* Stats */}
-      <div className="flex gap-3 text-center">
-        <div className="flex-1 bg-[#0f0f1a] border border-white/[0.07] rounded-xl p-3">
-          <p className="text-2xl font-bold">{journal.length}</p>
-          <p className="text-xs text-gray-500 mt-1">Total entries</p>
-        </div>
-        <div className="flex-1 bg-[#0f0f1a] border border-white/[0.07] rounded-xl p-3">
-          <p className="text-2xl font-bold">
-            {journal.filter(e => format(parseISO(e.date), 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd')).length}
-          </p>
-          <p className="text-xs text-gray-500 mt-1">Today</p>
-        </div>
-        <div className="flex-1 bg-[#0f0f1a] border border-white/[0.07] rounded-xl p-3">
-          <p className="text-2xl font-bold">
-            {new Set(journal.map(e => format(parseISO(e.date), 'yyyy-MM-dd'))).size}
-          </p>
-          <p className="text-xs text-gray-500 mt-1">Days logged</p>
-        </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+        {[
+          { val: journal.length, label: 'Total entries' },
+          { val: todayCount,     label: 'Today' },
+          { val: uniqueDays,     label: 'Days logged' },
+        ].map(s => (
+          <div key={s.label} style={{ ...card, textAlign: 'center', padding: '14px 8px' }}>
+            <p style={{ fontSize: '26px', fontWeight: 700 }}>{s.val}</p>
+            <p style={{ fontSize: '11px', color: '#6b7280', marginTop: '4px' }}>{s.label}</p>
+          </div>
+        ))}
       </div>
 
       {/* Entries */}
       {journal.length === 0 ? (
-        <div className="text-center py-12">
-          <p className="text-4xl mb-3">📓</p>
-          <p className="text-gray-600 text-sm">No entries yet.<br/>Write your first one above.</p>
+        <div style={{ textAlign: 'center', padding: '48px 0' }}>
+          <p style={{ fontSize: '40px', marginBottom: '12px' }}>📓</p>
+          <p style={{ color: '#4b5563', fontSize: '14px' }}>No entries yet.<br/>Write your first one above.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {journal.map(entry => (
-            <div key={entry.id} className="bg-[#0f0f1a] border border-white/[0.07] rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="text-sm">{MOODS[(entry.mood ?? 3) - 1]}</span>
-                <span className="text-xs text-gray-500">
-                  {format(parseISO(entry.date), "EEE d MMM · HH:mm")}
+            <div key={entry.id} style={{ ...card }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' as const }}>
+                <span style={{ fontSize: '16px' }}>{MOODS[(entry.mood ?? 3) - 1]}</span>
+                <span style={{ fontSize: '12px', color: '#6b7280' }}>
+                  {format(parseISO(entry.date), 'EEE d MMM · HH:mm')}
                 </span>
-                <div className="flex gap-1.5 ml-auto">
+                <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' as const, marginLeft: 'auto' }}>
                   {(entry.tags ?? []).map(t => {
                     const tag = TAGS.find(tg => tg.id === t)
                     return tag ? (
-                      <span key={t} className="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-400">
+                      <span key={t} style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '99px', background: 'rgba(168,85,247,0.12)', color: '#a855f7' }}>
                         {tag.label}
                       </span>
                     ) : null
                   })}
                 </div>
-                <button onClick={() => deleteJournalEntry(entry.id)}
-                  className="text-gray-700 hover:text-red-400 transition-colors text-xs ml-1">✕</button>
+                <button onClick={() => deleteJournalEntry(entry.id)} style={{
+                  background: 'none', border: 'none', color: '#374151', cursor: 'pointer',
+                  fontSize: '14px', padding: '0 2px',
+                }}>✕</button>
               </div>
-              <p className="text-sm text-gray-300 leading-relaxed whitespace-pre-wrap">{entry.text}</p>
+              <p style={{ fontSize: '13px', color: '#d1d5db', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{entry.text}</p>
             </div>
           ))}
         </div>
